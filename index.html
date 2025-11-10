@@ -1,0 +1,578 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>3D Exoplanet Explorer</title>
+  <style>
+    :root {
+      --color-white: rgba(255, 255, 255, 1);
+      --color-black: rgba(0, 0, 0, 1);
+      --color-cream-50: rgba(252, 252, 249, 1);
+      --color-gray-200: rgba(245, 245, 245, 1);
+      --color-gray-300: rgba(167, 169, 169, 1);
+      --color-gray-400: rgba(119, 124, 124, 1);
+      --color-slate-500: rgba(98, 108, 113, 1);
+      --color-charcoal-700: rgba(31, 33, 33, 1);
+      --color-charcoal-800: rgba(38, 40, 40, 1);
+      --color-slate-900: rgba(19, 52, 59, 1);
+      --color-teal-300: rgba(50, 184, 198, 1);
+      --color-teal-500: rgba(33, 128, 141, 1);
+      --color-teal-600: rgba(29, 116, 128, 1);
+      --color-brown-600-rgb: 94, 82, 64;
+      --color-gray-400-rgb: 119, 124, 124;
+      --color-background: var(--color-cream-50);
+      --color-surface: var(--color-white);
+      --color-text: var(--color-slate-900);
+      --color-text-secondary: var(--color-slate-500);
+      --color-primary: var(--color-teal-500);
+      --color-primary-hover: var(--color-teal-600);
+      --color-border: rgba(var(--color-brown-600-rgb), 0.2);
+      --color-card-border: rgba(var(--color-brown-600-rgb), 0.12);
+      --font-family-base: "FKGroteskNeue", "Geist", "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      --font-size-sm: 12px;
+      --font-size-base: 14px;
+      --font-size-lg: 16px;
+      --font-size-xl: 18px;
+      --font-weight-medium: 500;
+      --font-weight-semibold: 550;
+      --space-8: 8px;
+      --space-12: 12px;
+      --space-16: 16px;
+      --space-20: 20px;
+      --radius-base: 8px;
+      --radius-lg: 12px;
+      --shadow-lg: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --color-background: var(--color-charcoal-700);
+        --color-surface: var(--color-charcoal-800);
+        --color-text: var(--color-gray-200);
+        --color-text-secondary: rgba(167, 169, 169, 0.7);
+        --color-primary: var(--color-teal-300);
+        --color-border: rgba(var(--color-gray-400-rgb), 0.3);
+        --color-card-border: rgba(var(--color-gray-400-rgb), 0.2);
+      }
+    }
+
+    @font-face {
+      font-family: 'FKGroteskNeue';
+      src: url('https://r2cdn.perplexity.ai/fonts/FKGroteskNeue.woff2') format('woff2');
+    }
+
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: var(--font-family-base);
+      background: #000000;
+      overflow: hidden;
+      width: 100vw;
+      height: 100vh;
+    }
+
+    #canvas-container {
+      width: 100%;
+      height: 100%;
+    }
+
+    .ui-container {
+      position: fixed;
+      top: var(--space-20);
+      left: var(--space-20);
+      z-index: 100;
+    }
+
+    .ui-container select {
+      padding: var(--space-12) var(--space-16);
+      font-size: var(--font-size-base);
+      font-family: var(--font-family-base);
+      background: var(--color-surface);
+      color: var(--color-text);
+      border: 1px solid var(--color-border);
+      border-radius: var(--radius-base);
+      cursor: pointer;
+      min-width: 250px;
+      box-shadow: var(--shadow-lg);
+    }
+
+    .filter-btn {
+      position: fixed;
+      top: var(--space-20);
+      right: var(--space-20);
+      padding: var(--space-12) var(--space-20);
+      font-size: var(--font-size-base);
+      font-family: var(--font-family-base);
+      font-weight: var(--font-weight-medium);
+      background: var(--color-surface);
+      color: var(--color-text);
+      border: 1px solid var(--color-border);
+      border-radius: var(--radius-base);
+      cursor: pointer;
+      box-shadow: var(--shadow-lg);
+      z-index: 100;
+      transition: all 0.2s;
+    }
+
+    .filter-btn:hover,
+    .filter-btn.active {
+      background: var(--color-primary);
+      color: var(--color-white);
+      border-color: var(--color-primary);
+    }
+
+    .info-card {
+      position: fixed;
+      top: 50%;
+      right: var(--space-20);
+      transform: translateY(-50%);
+      background: var(--color-surface);
+      padding: var(--space-20);
+      border-radius: var(--radius-lg);
+      border: 1px solid var(--color-card-border);
+      box-shadow: var(--shadow-lg);
+      max-width: 350px;
+      max-height: 80vh;
+      overflow-y: auto;
+      z-index: 101;
+      display: none;
+    }
+
+    .info-card.visible {
+      display: block;
+    }
+
+    .info-card h2 {
+      font-size: var(--font-size-xl);
+      font-weight: var(--font-weight-semibold);
+      color: var(--color-text);
+      margin-bottom: var(--space-16);
+    }
+
+    .info-card h3 {
+      font-size: var(--font-size-lg);
+      font-weight: var(--font-weight-semibold);
+      color: var(--color-text);
+      margin: var(--space-16) 0 var(--space-8) 0;
+    }
+
+    .info-row {
+      display: flex;
+      justify-content: space-between;
+      padding: var(--space-8) 0;
+      font-size: var(--font-size-sm);
+      border-bottom: 1px solid var(--color-card-border);
+    }
+
+    .info-label {
+      color: var(--color-text-secondary);
+    }
+
+    .info-value {
+      color: var(--color-text);
+      font-weight: var(--font-weight-medium);
+    }
+
+    .planet-item {
+      background: rgba(var(--color-brown-600-rgb), 0.08);
+      padding: var(--space-12);
+      border-radius: var(--radius-base);
+      margin: var(--space-8) 0;
+      border: 1px solid var(--color-card-border);
+    }
+
+    .planet-item.habitable {
+      background: rgba(34, 197, 94, 0.15);
+      border-color: rgba(34, 197, 94, 0.3);
+    }
+
+    .planet-name {
+      font-weight: var(--font-weight-semibold);
+      color: var(--color-text);
+      margin-bottom: var(--space-8);
+    }
+
+    .habitable-badge {
+      display: inline-block;
+      padding: 2px 8px;
+      background: rgba(34, 197, 94, 0.2);
+      color: rgb(34, 197, 94);
+      border-radius: 12px;
+      font-size: 11px;
+      font-weight: var(--font-weight-medium);
+      margin-left: var(--space-8);
+    }
+
+    .close-btn {
+      position: absolute;
+      top: var(--space-12);
+      right: var(--space-12);
+      background: none;
+      border: none;
+      font-size: 24px;
+      color: var(--color-text-secondary);
+      cursor: pointer;
+      padding: var(--space-8);
+      line-height: 1;
+    }
+
+    .close-btn:hover {
+      color: var(--color-text);
+    }
+
+    .instructions {
+      position: fixed;
+      bottom: var(--space-20);
+      left: var(--space-20);
+      background: var(--color-surface);
+      padding: var(--space-16);
+      border-radius: var(--radius-lg);
+      border: 1px solid var(--color-card-border);
+      box-shadow: var(--shadow-lg);
+      z-index: 100;
+      font-size: var(--font-size-sm);
+      color: var(--color-text-secondary);
+      max-width: 250px;
+    }
+
+    .instructions strong {
+      color: var(--color-text);
+    }
+  </style>
+</head>
+<body>
+  <div id="canvas-container"></div>
+
+  <div class="ui-container">
+    <select id="system-select">
+      <option value="">Select a star system...</option>
+    </select>
+  </div>
+
+  <button class="filter-btn" id="habitable-filter">Habitable Only</button>
+
+  <div class="info-card" id="info-card">
+    <button class="close-btn" id="close-btn">&times;</button>
+    <h2 id="system-name"></h2>
+    <h3>Star Info</h3>
+    <div id="star-info"></div>
+    <h3>Planets</h3>
+    <div id="planets-info"></div>
+  </div>
+
+  <div class="instructions">
+    <strong>Click dropdown</strong> to select system<br>
+    <strong>Click star</strong> to warp to it<br>
+    <strong>Toggle filter</strong> for habitable zones
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"></script>
+  <script>
+    // System data with simplified structure
+    const systems = [
+      {id: 0, name: "Proxima Centauri", pos: [0, 0, 0], star_type: "M", star_color: "#ff6600", planets: [{name: "Proxima b", offset: 15, color: "#0088ff", habitable: true}, {name: "Proxima d", offset: 8, color: "#cccccc", habitable: false}]},
+      {id: 1, name: "TRAPPIST-1", pos: [80, 0, 0], star_type: "M", star_color: "#ff5500", planets: [{name: "TRAPPIST-1e", offset: 12, color: "#0099ff", habitable: true}, {name: "TRAPPIST-1f", offset: 18, color: "#00aaff", habitable: true}, {name: "TRAPPIST-1b", offset: 5, color: "#ff8800", habitable: false}]},
+      {id: 2, name: "Kepler-452", pos: [0, 80, 0], star_type: "G", star_color: "#ffff00", planets: [{name: "Kepler-452b", offset: 20, color: "#00ff88", habitable: true}]},
+      {id: 3, name: "Wolf 1061", pos: [0, 0, 80], star_type: "M", star_color: "#ff6600", planets: [{name: "Wolf 1061c", offset: 14, color: "#00ffaa", habitable: true}]},
+      {id: 4, name: "K2-18", pos: [-80, 0, 0], star_type: "M", star_color: "#ff7700", planets: [{name: "K2-18b", offset: 16, color: "#00ddff", habitable: true}, {name: "K2-18c", offset: 22, color: "#0099ff", habitable: true}]},
+      {id: 5, name: "Gliese 667Cc", pos: [0, -80, 0], star_type: "M", star_color: "#ff6600", planets: [{name: "Gliese 667Cc", offset: 13, color: "#00ff99", habitable: true}]},
+      {id: 6, name: "Alpha Centauri A", pos: [60, 60, 0], star_type: "G", star_color: "#ffff00", planets: [{name: "Alpha Cen Ab", offset: 8, color: "#ff9900", habitable: false}]},
+      {id: 7, name: "Tau Ceti", pos: [-60, 60, 0], star_type: "G", star_color: "#ffff00", planets: [{name: "Tau Ceti e", offset: 17, color: "#00ff77", habitable: true}]},
+      {id: 8, name: "Ross 128", pos: [60, -60, 0], star_type: "M", star_color: "#ff6600", planets: [{name: "Ross 128b", offset: 11, color: "#00ffcc", habitable: true}]},
+      {id: 9, name: "Luyten's Star", pos: [-60, -60, 0], star_type: "M", star_color: "#ff6600", planets: [{name: "Luyten b", offset: 12, color: "#00ffee", habitable: true}]},
+      {id: 10, name: "Kepler-442", pos: [0, 0, 100], star_type: "K", star_color: "#ffaa00", planets: [{name: "Kepler-442b", offset: 15, color: "#00ff88", habitable: true}]},
+      {id: 11, name: "Gliese 832", pos: [80, 80, 0], star_type: "M", star_color: "#ff6600", planets: [{name: "Gliese 832c", offset: 19, color: "#00ff99", habitable: true}]},
+      {id: 12, name: "Teegarden's Star", pos: [-80, 80, 0], star_type: "M", star_color: "#ff6600", planets: [{name: "Teegarden b", offset: 9, color: "#00ffdd", habitable: true}]},
+      {id: 13, name: "Kapteyn's Star", pos: [80, -80, 0], star_type: "M", star_color: "#ff6600", planets: [{name: "Kapteyn b", offset: 16, color: "#00ffbb", habitable: true}]},
+      {id: 14, name: "Gliese 581", pos: [-80, -80, 0], star_type: "M", star_color: "#ff6600", planets: [{name: "Gliese 581c", offset: 14, color: "#00ff77", habitable: true}]}
+    ];
+
+    // Three.js variables
+    let scene, camera, renderer, raycaster, mouse;
+    let systemGroups = [];
+    let starMeshes = [];
+    let isWarping = false;
+    let filterActive = false;
+    let animationTime = 0;
+
+    function init() {
+      console.log('Initializing 3D Exoplanet Explorer...');
+      
+      // Scene
+      scene = new THREE.Scene();
+      scene.background = new THREE.Color(0x000000);
+
+      // Camera
+      camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 5000);
+      camera.position.set(0, 50, 150);
+      camera.lookAt(0, 0, 0);
+
+      // Renderer
+      renderer = new THREE.WebGLRenderer({ antialias: true });
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      document.getElementById('canvas-container').appendChild(renderer.domElement);
+
+      // Lighting
+      const ambientLight = new THREE.AmbientLight(0xffffff, 0.5);
+      scene.add(ambientLight);
+      const directionalLight = new THREE.DirectionalLight(0xffffff, 0.8);
+      directionalLight.position.set(50, 50, 50);
+      scene.add(directionalLight);
+
+      // Raycaster for click detection
+      raycaster = new THREE.Raycaster();
+      mouse = new THREE.Vector2();
+
+      // Create starfield
+      createStarfield();
+
+      // Create star systems
+      createSystems();
+
+      // Populate dropdown
+      populateDropdown();
+
+      // Event listeners
+      document.getElementById('system-select').addEventListener('change', onSystemSelect);
+      document.getElementById('habitable-filter').addEventListener('click', toggleFilter);
+      document.getElementById('close-btn').addEventListener('click', closeInfoCard);
+      renderer.domElement.addEventListener('click', onClick);
+      window.addEventListener('resize', onResize);
+
+      console.log('Systems created:', systems.length);
+      
+      // Start animation
+      animate();
+    }
+
+    function createStarfield() {
+      const geometry = new THREE.BufferGeometry();
+      const vertices = [];
+      for (let i = 0; i < 3000; i++) {
+        const x = (Math.random() - 0.5) * 3000;
+        const y = (Math.random() - 0.5) * 3000;
+        const z = (Math.random() - 0.5) * 3000;
+        vertices.push(x, y, z);
+      }
+      geometry.setAttribute('position', new THREE.Float32BufferAttribute(vertices, 3));
+      const material = new THREE.PointsMaterial({ color: 0xffffff, size: 1.5 });
+      const starfield = new THREE.Points(geometry, material);
+      scene.add(starfield);
+    }
+
+    function createSystems() {
+      systems.forEach(system => {
+        const group = new THREE.Group();
+        group.position.set(system.pos[0], system.pos[1], system.pos[2]);
+        group.userData = { system, type: 'system' };
+        scene.add(group);
+        systemGroups.push(group);
+
+        // Create star - BRIGHT and VISIBLE
+        const starGeometry = new THREE.SphereGeometry(2, 32, 32);
+        const starMaterial = new THREE.MeshBasicMaterial({
+          color: system.star_color,
+          emissive: system.star_color,
+          emissiveIntensity: 1.0
+        });
+        const star = new THREE.Mesh(starGeometry, starMaterial);
+        star.userData = { system, type: 'star' };
+        group.add(star);
+        starMeshes.push(star);
+
+        // Add glow
+        const glowGeometry = new THREE.SphereGeometry(3.5, 32, 32);
+        const glowMaterial = new THREE.MeshBasicMaterial({
+          color: system.star_color,
+          transparent: true,
+          opacity: 0.3
+        });
+        const glow = new THREE.Mesh(glowGeometry, glowMaterial);
+        group.add(glow);
+
+        // Create planets
+        system.planets.forEach((planet, idx) => {
+          const orbitContainer = new THREE.Group();
+          orbitContainer.userData = { type: 'orbit', speed: 0.002 + (idx * 0.0005) };
+          group.add(orbitContainer);
+
+          const planetGeometry = new THREE.SphereGeometry(0.7, 24, 24);
+          const planetMaterial = new THREE.MeshBasicMaterial({
+            color: planet.color,
+            emissive: planet.color,
+            emissiveIntensity: 0.5
+          });
+          const planetMesh = new THREE.Mesh(planetGeometry, planetMaterial);
+          planetMesh.position.set(planet.offset, 0, 0);
+          planetMesh.userData = { planet, system, type: 'planet' };
+          orbitContainer.add(planetMesh);
+        });
+      });
+      
+      console.log('Created', systemGroups.length, 'star systems');
+    }
+
+    function populateDropdown() {
+      const select = document.getElementById('system-select');
+      systems.forEach(system => {
+        const option = document.createElement('option');
+        option.value = system.id;
+        option.textContent = system.name;
+        select.appendChild(option);
+      });
+    }
+
+    function onSystemSelect(event) {
+      const systemId = parseInt(event.target.value);
+      if (isNaN(systemId)) return;
+      const system = systems.find(s => s.id === systemId);
+      if (system) {
+        console.log('Dropdown selected:', system.name);
+        warpToSystem(system);
+      }
+    }
+
+    function toggleFilter() {
+      filterActive = !filterActive;
+      const btn = document.getElementById('habitable-filter');
+      
+      if (filterActive) {
+        btn.classList.add('active');
+        console.log('Filter ON - showing habitable systems only');
+        systemGroups.forEach(group => {
+          const hasHabitable = group.userData.system.planets.some(p => p.habitable);
+          group.visible = hasHabitable;
+        });
+      } else {
+        btn.classList.remove('active');
+        console.log('Filter OFF - showing all systems');
+        systemGroups.forEach(group => {
+          group.visible = true;
+        });
+      }
+    }
+
+    function onClick(event) {
+      mouse.x = (event.clientX / window.innerWidth) * 2 - 1;
+      mouse.y = -(event.clientY / window.innerHeight) * 2 + 1;
+
+      raycaster.setFromCamera(mouse, camera);
+      const intersects = raycaster.intersectObjects(starMeshes);
+
+      if (intersects.length > 0) {
+        const star = intersects[0].object;
+        const system = star.userData.system;
+        console.log('Star clicked:', system.name);
+        warpToSystem(system);
+      }
+    }
+
+    function warpToSystem(system) {
+      if (isWarping) {
+        console.log('Already warping, ignoring request');
+        return;
+      }
+      
+      console.log('Starting warp animation to', system.name);
+      isWarping = true;
+
+      const startPos = camera.position.clone();
+      const targetPos = new THREE.Vector3(
+        system.pos[0] + 40,
+        system.pos[1] + 30,
+        system.pos[2] + 40
+      );
+      const startTime = Date.now();
+      const duration = 2000; // 2 seconds
+
+      function warpAnimate() {
+        const elapsed = Date.now() - startTime;
+        const progress = Math.min(elapsed / duration, 1);
+
+        // Linear interpolation
+        camera.position.lerpVectors(startPos, targetPos, progress);
+        camera.lookAt(system.pos[0], system.pos[1], system.pos[2]);
+
+        if (progress < 1) {
+          requestAnimationFrame(warpAnimate);
+        } else {
+          isWarping = false;
+          console.log('Warp complete to', system.name);
+          showSystemInfo(system);
+        }
+      }
+
+      warpAnimate();
+    }
+
+    function showSystemInfo(system) {
+      document.getElementById('system-name').textContent = system.name;
+      
+      // Star info
+      const starInfo = document.getElementById('star-info');
+      starInfo.innerHTML = `
+        <div class="info-row">
+          <span class="info-label">Star Type</span>
+          <span class="info-value">${system.star_type}-type</span>
+        </div>
+        <div class="info-row">
+          <span class="info-label">Color</span>
+          <span class="info-value" style="color: ${system.star_color}">${system.star_color}</span>
+        </div>
+      `;
+      
+      // Planets info
+      const planetsInfo = document.getElementById('planets-info');
+      planetsInfo.innerHTML = system.planets.map(planet => `
+        <div class="planet-item ${planet.habitable ? 'habitable' : ''}">
+          <div class="planet-name">
+            ${planet.name}
+            ${planet.habitable ? '<span class="habitable-badge">Habitable</span>' : ''}
+          </div>
+          <div class="info-row">
+            <span class="info-label">Orbital Distance</span>
+            <span class="info-value">${planet.offset} units</span>
+          </div>
+        </div>
+      `).join('');
+      
+      document.getElementById('info-card').classList.add('visible');
+    }
+
+    function closeInfoCard() {
+      document.getElementById('info-card').classList.remove('visible');
+      document.getElementById('system-select').value = '';
+    }
+
+    function onResize() {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    }
+
+    function animate() {
+      requestAnimationFrame(animate);
+      animationTime += 0.01;
+
+      // Animate planet orbits
+      systemGroups.forEach(group => {
+        group.children.forEach(child => {
+          if (child.userData.type === 'orbit') {
+            child.rotation.z += child.userData.speed;
+          }
+        });
+      });
+
+      renderer.render(scene, camera);
+    }
+
+    // Initialize
+    init();
+  </script>
+</body>
+</html>
